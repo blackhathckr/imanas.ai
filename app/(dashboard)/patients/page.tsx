@@ -11,10 +11,8 @@ import {
   Plus,
   Search,
   Filter,
-  Users,
   Phone,
   Mail,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   MoreHorizontal,
@@ -22,14 +20,15 @@ import {
   Edit,
   Trash2,
 } from 'lucide-react';
-import { format, formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow } from 'date-fns';
 
 import { auth } from '@/lib/auth/auth-options';
 import { prisma } from '@/lib/db/prisma';
 import { patientQuerySchema } from '@/lib/validations/patient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { PatientsLoadingState, PatientsEmptyState } from '@/components/ui/page-loading-state';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -256,23 +255,14 @@ async function PatientList({
           </Table>
         </Card>
       ) : (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <Users className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No patients found</h3>
-            <p className="text-muted-foreground mb-4 text-center">
-              {query.search
-                ? `No patients match "${query.search}"`
-                : 'Get started by adding your first patient'}
-            </p>
-            <Button asChild>
-              <Link href="/patients/new">
-                <Plus className="h-4 w-4 mr-2" />
-                Add Patient
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
+        <PatientsEmptyState
+          title="No patients found"
+          description={
+            query.search
+              ? `No patients match "${query.search}"`
+              : 'Get started by adding your first patient'
+          }
+        />
       )}
 
       {/* Pagination */}
@@ -340,22 +330,7 @@ async function PatientList({
 // ============================================================================
 
 function PatientListSkeleton() {
-  return (
-    <Card>
-      <div className="p-4">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="flex items-center gap-4 py-4 border-b last:border-0">
-            <div className="h-10 w-10 rounded-full bg-muted animate-pulse" />
-            <div className="flex-1 space-y-2">
-              <div className="h-4 w-32 bg-muted animate-pulse rounded" />
-              <div className="h-3 w-24 bg-muted animate-pulse rounded" />
-            </div>
-            <div className="h-6 w-16 bg-muted animate-pulse rounded" />
-          </div>
-        ))}
-      </div>
-    </Card>
-  );
+  return <PatientsLoadingState />;
 }
 
 // ============================================================================

@@ -85,7 +85,13 @@ export default async function EditAppointmentPage({
       </div>
 
       {/* Form */}
-      <AppointmentForm appointment={appointment} patients={patients} />
+      <AppointmentForm
+        appointment={{
+          ...appointment,
+          fee: appointment.fee ? Number(appointment.fee) : null,
+        }}
+        patients={patients}
+      />
     </div>
   );
 }

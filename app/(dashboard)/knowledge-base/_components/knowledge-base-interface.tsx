@@ -51,6 +51,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -67,6 +77,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { ShimmeringText } from '@/components/ui/shimmering-text';
 
 // ============================================================================
 // Types
@@ -120,7 +131,11 @@ function StatusBadge({ status }: { status: string }) {
   return (
     <Badge variant="secondary" className={cn('gap-1', config.className)}>
       <Icon className={cn('h-3 w-3', status === 'PROCESSING' && 'animate-spin')} />
-      {status.charAt(0) + status.slice(1).toLowerCase()}
+      {status === 'PROCESSING' ? (
+        <ShimmeringText text="Processing..." className="text-xs" duration={1.5} />
+      ) : (
+        status.charAt(0) + status.slice(1).toLowerCase()
+      )}
     </Badge>
   );
 }
@@ -604,8 +619,14 @@ function AddDocumentDialog({
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={isLoading}>
-            {isLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Add Document
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <ShimmeringText text="Adding..." className="text-sm" duration={1.5} />
+              </>
+            ) : (
+              'Add Document'
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -721,6 +742,8 @@ export function KnowledgeBaseInterface({
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<Document | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [documentToDelete, setDocumentToDelete] = useState<string | null>(null);
 
   // Refresh data
   const refreshData = useCallback(async () => {
@@ -747,17 +770,23 @@ export function KnowledgeBaseInterface({
     }
   }, []);
 
-  // Delete document
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this document?')) return;
+  // Delete document - open confirmation dialog
+  const handleDelete = (id: string) => {
+    setDocumentToDelete(id);
+    setDeleteDialogOpen(true);
+  };
+
+  // Confirm delete document
+  const confirmDelete = async () => {
+    if (!documentToDelete) return;
 
     try {
-      const response = await fetch(`/api/knowledge-base/${id}`, {
+      const response = await fetch(`/api/knowledge-base/${documentToDelete}`, {
         method: 'DELETE',
       });
 
       if (response.ok) {
-        setDocuments((prev) => prev.filter((d) => d.id !== id));
+        setDocuments((prev) => prev.filter((d) => d.id !== documentToDelete));
         toast.success('Document deleted');
         refreshData();
       } else {
@@ -765,6 +794,9 @@ export function KnowledgeBaseInterface({
       }
     } catch {
       toast.error('Failed to delete document');
+    } finally {
+      setDeleteDialogOpen(false);
+      setDocumentToDelete(null);
     }
   };
 
@@ -880,11 +912,16 @@ export function KnowledgeBaseInterface({
           disabled={isProcessing}
         >
           {isProcessing ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            <>
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              <ShimmeringText text="Processing..." className="text-sm" duration={1.5} />
+            </>
           ) : (
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <>
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Process All
+            </>
           )}
-          Process All
         </Button>
 
         <Button onClick={() => setAddDialogOpen(true)}>
@@ -939,6 +976,30 @@ export function KnowledgeBaseInterface({
         doc={selectedDoc}
         onClose={() => setSelectedDoc(null)}
       />
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Document</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this document? This action cannot be undone.
+              All associated chunks and embeddings will also be removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setDocumentToDelete(null)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

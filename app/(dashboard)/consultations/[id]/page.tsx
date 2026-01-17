@@ -16,6 +16,7 @@ import {
   Sparkles,
   Edit,
   Download,
+  Headphones,
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -27,6 +28,8 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SummaryActions } from '../_components/summary-actions';
+import { AudioPlayer } from '../_components/audio-player';
+import { SyncedTranscript } from '../_components/synced-transcript';
 
 // ============================================================================
 // Data Fetching
@@ -132,7 +135,7 @@ export default async function ConsultationDetailPage({
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle className="flex items-center gap-2">
-                    <Play className="h-5 w-5" />
+                    <Headphones className="h-5 w-5" />
                     Audio Recording
                   </CardTitle>
                   {consultation.audioDuration && (
@@ -142,12 +145,14 @@ export default async function ConsultationDetailPage({
                     </Badge>
                   )}
                 </div>
+                <CardDescription>
+                  Consultation audio with waveform visualization
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                <audio
+                <AudioPlayer
                   src={consultation.audioUrl}
-                  controls
-                  className="w-full"
+                  duration={consultation.audioDuration || undefined}
                 />
               </CardContent>
             </Card>
@@ -329,7 +334,18 @@ export default async function ConsultationDetailPage({
                         </Button>
                       </div>
 
-                      {consultation.transcript.fullText ? (
+                      {consultation.audioUrl && consultation.transcript.fullText ? (
+                        <SyncedTranscript
+                          audioUrl={consultation.audioUrl}
+                          segments={consultation.transcript.segments as Array<{
+                            start: number;
+                            end: number;
+                            text: string;
+                            speaker?: string;
+                          }> | undefined}
+                          fullText={consultation.transcript.fullText}
+                        />
+                      ) : consultation.transcript.fullText ? (
                         <div className="bg-muted p-4 rounded-lg">
                           <p className="text-sm whitespace-pre-wrap font-mono">
                             {consultation.transcript.fullText}

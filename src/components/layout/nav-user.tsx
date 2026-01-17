@@ -40,7 +40,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { getRoleLabel, getRoleColor, UserRole } from "@/lib/constants/roles";
-import { ThemeDrawer } from "@/components/theme-drawer";
+import { ThemeDrawer } from "@/components/theme/theme-drawer";
 
 // ============================================================================
 // Types

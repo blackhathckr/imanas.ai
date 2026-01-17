@@ -27,6 +27,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { RevenueLoadingState } from '@/components/ui/page-loading-state';
 import {
   Select,
   SelectContent,
@@ -143,11 +144,7 @@ export function RevenueDashboard() {
   };
 
   if (isLoading || !data) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
+    return <RevenueLoadingState />;
   }
 
   const { stats, chartData, tableData } = data;

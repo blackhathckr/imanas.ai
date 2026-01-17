@@ -36,18 +36,5 @@ export default async function ChatPage() {
 
   const recentSessions = await getRecentSessions(session.user.id);
 
-  return (
-    <div className="flex flex-1 flex-col gap-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">AI Assistant</h1>
-        <p className="text-muted-foreground">
-          Query your patient data using natural language
-        </p>
-      </div>
-
-      {/* Chat Interface */}
-      <ChatInterface recentSessions={recentSessions} />
-    </div>
-  );
+  return <ChatInterface recentSessions={recentSessions} />;
 }

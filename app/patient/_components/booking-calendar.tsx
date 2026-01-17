@@ -31,6 +31,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { PageLoadingState } from '@/components/ui/page-loading-state';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -338,8 +339,8 @@ export function BookingCalendar({ psychiatrists, initialPsychiatristId }: Bookin
 
       {/* Calendar View */}
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
+        <CardHeader className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Calendar className="h-5 w-5" />
@@ -351,14 +352,14 @@ export function BookingCalendar({ psychiatrists, initialPsychiatristId }: Bookin
                   : 'Select a psychiatrist first'}
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={goToToday}>
+            <div className="flex items-center justify-between sm:justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={goToToday} className="hidden sm:flex">
                 Today
               </Button>
               <Button variant="outline" size="icon" onClick={goToPreviousWeek}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <span className="min-w-[150px] text-center text-sm font-medium">
+              <span className="min-w-[120px] sm:min-w-[150px] text-center text-xs sm:text-sm font-medium">
                 {format(currentWeekStart, 'MMM d')} -{' '}
                 {format(endOfWeek(currentWeekStart, { weekStartsOn: 0 }), 'MMM d, yyyy')}
               </span>
@@ -370,23 +371,22 @@ export function BookingCalendar({ psychiatrists, initialPsychiatristId }: Bookin
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
+            <PageLoadingState feature="patient" title="Loading availability..." />
           ) : !selectedPsychiatrist ? (
             <div className="flex items-center justify-center py-12 text-muted-foreground">
               <User className="mr-2 h-5 w-5" />
               Please select a psychiatrist to view availability
             </div>
           ) : (
-            <div className="grid grid-cols-7 gap-2">
+            <div className="grid grid-cols-7 gap-1 sm:gap-2">
               {/* Day Headers */}
               {DAY_LABELS.map((day, index) => (
                 <div
                   key={day}
-                  className="text-center text-sm font-medium text-muted-foreground pb-2"
+                  className="text-center text-xs sm:text-sm font-medium text-muted-foreground pb-2"
                 >
-                  {day}
+                  <span className="hidden sm:inline">{day}</span>
+                  <span className="sm:hidden">{day.charAt(0)}</span>
                 </div>
               ))}
 
@@ -407,7 +407,7 @@ export function BookingCalendar({ psychiatrists, initialPsychiatristId }: Bookin
                     }}
                     disabled={isPast || !hasSlots}
                     className={cn(
-                      'relative flex flex-col items-center justify-center rounded-lg border p-4 transition-all min-h-[80px]',
+                      'relative flex flex-col items-center justify-center rounded-lg border p-2 sm:p-4 transition-all min-h-[60px] sm:min-h-[80px]',
                       isSelected && 'border-primary bg-primary/10',
                       isToday(day) && !isSelected && 'border-primary/50',
                       isPast && 'opacity-50 cursor-not-allowed',
@@ -417,16 +417,22 @@ export function BookingCalendar({ psychiatrists, initialPsychiatristId }: Bookin
                   >
                     <span
                       className={cn(
-                        'text-lg font-medium',
+                        'text-sm sm:text-lg font-medium',
                         isToday(day) && 'text-primary'
                       )}
                     >
                       {format(day, 'd')}
                     </span>
                     {hasSlots ? (
-                      <span className="text-xs text-green-600 mt-1">Available</span>
+                      <span className="text-[10px] sm:text-xs text-green-600 mt-0.5 sm:mt-1">
+                        <span className="hidden sm:inline">Available</span>
+                        <span className="sm:hidden">Open</span>
+                      </span>
                     ) : (
-                      <span className="text-xs text-muted-foreground mt-1">Unavailable</span>
+                      <span className="text-[10px] sm:text-xs text-muted-foreground mt-0.5 sm:mt-1">
+                        <span className="hidden sm:inline">Unavailable</span>
+                        <span className="sm:hidden">-</span>
+                      </span>
                     )}
                   </button>
                 );

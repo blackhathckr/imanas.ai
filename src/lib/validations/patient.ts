@@ -49,7 +49,7 @@ export const createPatientSchema = z.object({
   lastName: nameSchema,
   email: emailSchema,
   phone: phoneSchema,
-  dateOfBirth: z.coerce.date().optional(),
+  dateOfBirth: z.date().optional(),
   gender: genderSchema,
   address: z.string().max(500, 'Address must be less than 500 characters').optional(),
 

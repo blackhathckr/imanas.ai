@@ -11,7 +11,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, Save, Calendar, Clock, User, FileText, CreditCard } from 'lucide-react';
+import { Loader2, Save, Calendar as CalendarIcon, Clock, User, FileText, CreditCard } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, addDays, setHours, setMinutes } from 'date-fns';
 
@@ -19,6 +19,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 import {
   Form,
   FormControl,
@@ -64,13 +67,13 @@ interface AppointmentFormProps {
 // Client-side schema (without the future date restriction for edit mode)
 const appointmentFormSchema = z.object({
   patientId: z.string().min(1, 'Please select a patient'),
-  date: z.string().min(1, 'Please select a date'),
+  date: z.date({ message: 'Please select a date' }),
   time: z.string().min(1, 'Please select a time'),
-  duration: z.coerce.number().int().min(15, 'Minimum 15 minutes').max(180, 'Maximum 180 minutes'),
+  duration: z.number().int().min(15, 'Minimum 15 minutes').max(180, 'Maximum 180 minutes'),
   type: z.enum(['IN_PERSON', 'VIDEO_CALL', 'PHONE_CALL', 'FOLLOW_UP', 'EMERGENCY']),
   reasonForVisit: z.string().max(500).optional(),
   notes: z.string().max(2000).optional(),
-  fee: z.coerce.number().positive().optional().or(z.literal('')),
+  fee: z.union([z.number().positive(), z.literal(''), z.undefined()]).optional(),
 });
 
 type AppointmentFormValues = z.infer<typeof appointmentFormSchema>;
@@ -89,8 +92,8 @@ export function AppointmentForm({ appointment, patients }: AppointmentFormProps)
 
   // Parse existing appointment date/time
   const defaultDate = appointment
-    ? format(new Date(appointment.scheduledAt), 'yyyy-MM-dd')
-    : format(addDays(new Date(), 1), 'yyyy-MM-dd');
+    ? new Date(appointment.scheduledAt)
+    : addDays(new Date(), 1);
 
   const defaultTime = appointment
     ? format(new Date(appointment.scheduledAt), 'HH:mm')
@@ -115,9 +118,8 @@ export function AppointmentForm({ appointment, patients }: AppointmentFormProps)
 
     try {
       // Combine date and time
-      const [year, month, day] = data.date.split('-').map(Number);
       const [hours, minutes] = data.time.split(':').map(Number);
-      const scheduledAt = new Date(year, month - 1, day, hours, minutes);
+      const scheduledAt = setMinutes(setHours(data.date, hours), minutes);
 
       const url = appointment ? `/api/appointments/${appointment.id}` : '/api/appointments';
       const method = appointment ? 'PATCH' : 'POST';
@@ -158,7 +160,7 @@ export function AppointmentForm({ appointment, patients }: AppointmentFormProps)
   }
 
   // Generate time slots (every 15 minutes from 8am to 8pm)
-  const timeSlots = [];
+  const timeSlots: string[] = [];
   for (let hour = 8; hour <= 20; hour++) {
     for (let minute = 0; minute < 60; minute += 15) {
       const timeStr = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
@@ -210,7 +212,7 @@ export function AppointmentForm({ appointment, patients }: AppointmentFormProps)
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
+              <CalendarIcon className="h-5 w-5" />
               Schedule
             </CardTitle>
             <CardDescription>When should the appointment be scheduled?</CardDescription>
@@ -220,15 +222,37 @@ export function AppointmentForm({ appointment, patients }: AppointmentFormProps)
               control={form.control}
               name="date"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="flex flex-col">
                   <FormLabel>Date *</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="date"
-                      min={format(new Date(), 'yyyy-MM-dd')}
-                      {...field}
-                    />
-                  </FormControl>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <FormControl>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            'w-full pl-3 text-left font-normal',
+                            !field.value && 'text-muted-foreground'
+                          )}
+                        >
+                          {field.value ? (
+                            format(field.value, 'PPP')
+                          ) : (
+                            <span>Pick a date</span>
+                          )}
+                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                        </Button>
+                      </FormControl>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={field.value}
+                        onSelect={field.onChange}
+                        disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
                   <FormMessage />
                 </FormItem>
               )}

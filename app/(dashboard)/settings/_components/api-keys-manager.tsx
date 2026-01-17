@@ -43,6 +43,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { PageLoadingState } from '@/components/ui/page-loading-state';
 
 // ============================================================================
 // Types
@@ -378,9 +379,7 @@ export function APIKeysManager() {
 
       <CardContent>
         {isLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
+          <PageLoadingState feature="settings" title="Loading API keys..." size="sm" />
         ) : apiKeys.length === 0 ? (
           <div className="text-center py-8">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted mx-auto mb-4">

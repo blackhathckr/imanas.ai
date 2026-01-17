@@ -7,8 +7,8 @@ import { Menu, ChevronRight, Target, Palette } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
-import { ColorModeToggle } from '@/components/theme-switcher'
-import { ThemeDrawer, ThemeDrawerTrigger } from '@/components/theme-drawer'
+import { ColorModeToggle } from '@/components/theme/theme-switcher'
+import { ThemeDrawer, ThemeDrawerTrigger } from '@/components/theme/theme-drawer'
 
 interface NavItem {
   label: string

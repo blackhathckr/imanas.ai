@@ -10,6 +10,7 @@ import { useState, useEffect } from 'react';
 import { Settings2, Loader2, Check, MessageSquare, FileText, Database } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { PageLoadingState } from '@/components/ui/page-loading-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -138,13 +139,7 @@ export function AIPreferencesSettings() {
   };
 
   if (isLoading) {
-    return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-8">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </CardContent>
-      </Card>
-    );
+    return <PageLoadingState feature="settings" title="Loading AI preferences..." />;
   }
 
   if (configuredProviders.length === 0) {

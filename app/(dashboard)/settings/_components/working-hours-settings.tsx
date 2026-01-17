@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Clock, Save, Loader2 } from 'lucide-react';
+import { PageLoadingState } from '@/components/ui/page-loading-state';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -172,13 +173,7 @@ export function WorkingHoursSettings() {
   };
 
   if (isLoading) {
-    return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </CardContent>
-      </Card>
-    );
+    return <PageLoadingState feature="settings" title="Loading practice settings..." />;
   }
 
   return (

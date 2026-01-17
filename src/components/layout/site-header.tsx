@@ -16,8 +16,8 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { ColorModeToggle } from "@/components/theme-switcher";
-import { ThemeDrawer, ThemeDrawerTrigger } from "@/components/theme-drawer";
+import { ColorModeToggle } from "@/components/theme/theme-switcher";
+import { ThemeDrawer, ThemeDrawerTrigger } from "@/components/theme/theme-drawer";
 
 // ============================================================================
 // Route Title Mapping

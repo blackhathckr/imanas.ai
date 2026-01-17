@@ -6,7 +6,7 @@ import Lottie from 'lottie-react'
 import { ArrowRight, Play, Sparkles, Target, Users, BarChart3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { staggerContainer, staggerItem } from '../animations/scroll-animations'
-import heroLottie from '@/assets/lotties/challenges.json'
+import heroLottie from '@/assets/lotties/appointments.json'
 
 export function HeroSection() {
   return (
@@ -137,25 +137,7 @@ export function HeroSection() {
           </motion.div>
 
           {/* Hero Visual */}
-          <motion.div
-            initial={{ opacity: 0, x: 50 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.8, delay: 0.3 }}
-            className="relative flex items-center justify-center"
-          >
-            <motion.div
-              animate={{ y: [0, -15, 0] }}
-              transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-              className="w-full max-w-xl"
-            >
-              <Lottie
-                animationData={heroLottie}
-                loop
-                autoplay
-                className="w-full h-auto"
-              />
-            </motion.div>
-          </motion.div>
+          <Lottie animationData={heroLottie} loop autoplay className="w-full h-auto" />
         </div>
       </div>
 

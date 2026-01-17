@@ -4,6 +4,7 @@
  * Consultation Session Component
  *
  * Main component for conducting a consultation with audio recording.
+ * Features ElevenLabs audio visualizers for enhanced UX.
  */
 
 import { useState, useRef, useEffect, useCallback } from 'react';
@@ -49,6 +50,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { BarVisualizer, type AgentState } from '@/components/ui/bar-visualizer';
+import { LiveWaveform } from '@/components/ui/live-waveform';
+import { ShimmeringText } from '@/components/ui/shimmering-text';
 
 // ============================================================================
 // Types
@@ -113,6 +117,21 @@ export function ConsultationSession({
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const [audioLevel, setAudioLevel] = useState(0);
+  const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
+
+  // Get visualizer state based on recording state
+  const getVisualizerState = (): AgentState => {
+    switch (recordingState) {
+      case 'recording':
+        return 'listening';
+      case 'paused':
+        return 'thinking';
+      case 'stopped':
+        return 'speaking';
+      default:
+        return 'initializing';
+    }
+  };
 
   // Format time
   const formatTime = (seconds: number) => {
@@ -148,6 +167,9 @@ export function ConsultationSession({
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true
       });
+
+      // Store stream for visualizers
+      setMediaStream(stream);
 
       console.log('[Recording] Got stream, tracks:', stream.getAudioTracks().map(t => ({
         label: t.label,
@@ -218,6 +240,7 @@ export function ConsultationSession({
           audioContextRef.current = null;
         }
         setAudioLevel(0);
+        setMediaStream(null);
       };
 
       mediaRecorderRef.current = mediaRecorder;
@@ -524,30 +547,62 @@ export function ConsultationSession({
               </div>
             </div>
 
-            {/* Recording Indicator */}
-            {recordingState === 'recording' && (
-              <div className="space-y-2">
+            {/* Audio Visualizers */}
+            {(recordingState === 'recording' || recordingState === 'paused') && (
+              <div className="space-y-4">
+                {/* Bar Visualizer */}
+                <div className="flex justify-center">
+                  <BarVisualizer
+                    state={getVisualizerState()}
+                    mediaStream={mediaStream}
+                    barCount={24}
+                    minHeight={10}
+                    maxHeight={100}
+                    className="h-24 w-full max-w-md"
+                  />
+                </div>
+
+                {/* Live Waveform */}
+                <LiveWaveform
+                  active={recordingState === 'recording'}
+                  processing={recordingState === 'paused'}
+                  height={60}
+                  barWidth={3}
+                  barGap={2}
+                  mode="scrolling"
+                  fadeEdges={true}
+                  barColor="hsl(var(--primary))"
+                  historySize={100}
+                />
+
+                {/* Recording Status */}
                 <div className="flex items-center justify-center gap-2">
                   <span className="relative flex h-3 w-3">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+                    <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${recordingState === 'recording' ? 'bg-red-400' : 'bg-yellow-400'} opacity-75`}></span>
+                    <span className={`relative inline-flex rounded-full h-3 w-3 ${recordingState === 'recording' ? 'bg-red-500' : 'bg-yellow-500'}`}></span>
                   </span>
-                  <span className="text-sm text-red-600 font-medium">Recording</span>
+                  <span className={`text-sm font-medium ${recordingState === 'recording' ? 'text-red-600' : 'text-yellow-600'}`}>
+                    {recordingState === 'recording' ? 'Recording' : 'Paused'}
+                  </span>
                 </div>
-                {/* Audio Level Meter */}
-                <div className="flex items-center justify-center gap-2">
-                  <span className="text-xs text-muted-foreground">Mic Level:</span>
-                  <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-green-500 transition-all duration-100"
-                      style={{ width: `${Math.min(100, audioLevel * 2)}%` }}
-                    />
-                  </div>
-                  <span className="text-xs text-muted-foreground">{Math.round(audioLevel)}</span>
-                </div>
-                {audioLevel < 5 && (
-                  <p className="text-xs text-amber-600 text-center">⚠️ No audio detected - check your microphone</p>
+
+                {audioLevel < 5 && recordingState === 'recording' && (
+                  <p className="text-xs text-amber-600 text-center">No audio detected - check your microphone</p>
                 )}
+              </div>
+            )}
+
+            {/* Idle State Visualizer */}
+            {recordingState === 'idle' && (
+              <div className="flex justify-center">
+                <BarVisualizer
+                  state="initializing"
+                  demo={true}
+                  barCount={24}
+                  minHeight={10}
+                  maxHeight={40}
+                  className="h-16 w-full max-w-md opacity-50"
+                />
               </div>
             )}
 
@@ -751,19 +806,23 @@ export function ConsultationSession({
                 {transcriptionStatus === 'processing' && (
                   <>
                     <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
-                    <span className="text-sm">Transcribing audio...</span>
+                    <ShimmeringText
+                      text="Transcribing audio..."
+                      className="text-sm"
+                      duration={2}
+                    />
                   </>
                 )}
                 {transcriptionStatus === 'completed' && (
                   <>
                     <CheckCircle className="h-5 w-5 text-green-500" />
-                    <span className="text-sm">Transcription complete</span>
+                    <span className="text-sm text-green-600 font-medium">Transcription complete</span>
                   </>
                 )}
                 {transcriptionStatus === 'failed' && (
                   <>
                     <AlertCircle className="h-5 w-5 text-red-500" />
-                    <span className="text-sm">Transcription failed</span>
+                    <span className="text-sm text-red-600">Transcription failed</span>
                   </>
                 )}
               </div>

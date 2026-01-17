@@ -1,0 +1,25 @@
+Here's where to view each component:
+  ┌─────┬──────────────────────────┬─────────────────────┬──────────────────────────────────────────────────────────────────────────┐
+  │  #  │        Component         │      Page URL       │                                What to do                                │
+  ├─────┼──────────────────────────┼─────────────────────┼──────────────────────────────────────────────────────────────────────────┤
+  │ 1   │ Orb                      │ /chat               │ Open chat page - see the orb in center. Send a message to see it animate │
+  ├─────┼──────────────────────────┼─────────────────────┼──────────────────────────────────────────────────────────────────────────┤
+  │ 2   │ ShimmeringText           │ /chat               │ Send a message - see "Thinking..." shimmer while AI responds             │
+  ├─────┼──────────────────────────┼─────────────────────┼──────────────────────────────────────────────────────────────────────────┤
+  │ 3   │ Bar Visualizer           │ /consultations/new  │ Start a new consultation, click record button                            │
+  ├─────┼──────────────────────────┼─────────────────────┼──────────────────────────────────────────────────────────────────────────┤
+  │ 4   │ Live Waveform            │ /consultations/new  │ Same as above - shows below the bar visualizer while recording           │
+  ├─────┼──────────────────────────┼─────────────────────┼──────────────────────────────────────────────────────────────────────────┤
+  │ 5   │ ShimmeringText           │ /knowledge-base     │ Click "Process All" or add a document - see shimmer on buttons/badges    │
+  ├─────┼──────────────────────────┼─────────────────────┼──────────────────────────────────────────────────────────────────────────┤
+  │ 6   │ Waveform (AudioScrubber) │ /consultations/[id] │ View any completed consultation with audio recording                     │
+  ├─────┼──────────────────────────┼─────────────────────┼──────────────────────────────────────────────────────────────────────────┤
+  │ 7   │ Matrix VU Meter          │ /dashboard          │ Bottom right - "Practice Pulse" card with animated VU meter              │
+  └─────┴──────────────────────────┴─────────────────────┴──────────────────────────────────────────────────────────────────────────┘
+  Quick Test Flow:
+
+  1. Dashboard (/dashboard) → See Matrix VU meter in "Practice Pulse" card
+  2. Chat (/chat) → See Orb + ShimmeringText when you send a message
+  3. Knowledge Base (/knowledge-base) → Click "Process All" or add document to see ShimmeringText
+  4. New Consultation (/consultations/new) → Select a patient, click record to see Bar Visualizer + Live Waveform
+  5. Consultation Detail (/consultations/[id]) → View a consultation with audio to see the Waveform player

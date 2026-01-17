@@ -20,7 +20,7 @@ import {
   JetBrains_Mono,
 } from "next/font/google";
 import "./globals.css";
-import { Providers } from "@/components/providers";
+import { Providers } from "@/components/providers/providers";
 
 // Font configurations - All 12 font families for user customization
 const inter = Inter({

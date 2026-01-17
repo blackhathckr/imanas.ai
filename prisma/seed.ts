@@ -90,8 +90,8 @@ async function main() {
   console.log('\n👨‍⚕️ Creating psychiatrist user...');
   const psychiatrist = await prisma.user.create({
     data: {
-      email: 'doctor@imanas.ai',
-      passwordHash: await hashPassword('password123'),
+      email: 'rajesh.mehta@imanas.ai',
+      passwordHash: await hashPassword('rajesh.mehta@imanas.ai'),
       firstName: 'Rajesh',
       lastName: 'Mehta',
       phone: '+91 99999 00000',
@@ -246,8 +246,8 @@ async function main() {
   console.log(`   • ${appointments.length + 3} Appointments`);
   console.log(`   • ${completedAppointments.length} Consultations with AI Summaries`);
   console.log('\n🔐 Login Credentials:');
-  console.log('   Email: doctor@imanas.ai');
-  console.log('   Password: password123');
+  console.log('   Email: rajesh.mehta@imanas.ai');
+  console.log('   Password: rajesh.mehta@imanas.ai');
   console.log('\n');
 }
 

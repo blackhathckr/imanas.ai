@@ -34,6 +34,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { subMonths, startOfDay, endOfDay } from 'date-fns';
+import { DashboardTrendChart } from './_components/dashboard-trend-chart';
+import { PracticeTrendChartSkeleton } from './_components/practice-trend-chart';
+import { PracticePulseWrapper } from './_components/practice-pulse';
 
 // ============================================================================
 // KPI Card Component
@@ -389,6 +392,46 @@ async function RecentPatients({ psychiatristId }: { psychiatristId: string }) {
 }
 
 // ============================================================================
+// Practice Pulse Server Component
+// ============================================================================
+
+async function PracticePulseData({ psychiatristId }: { psychiatristId: string }) {
+  const today = new Date();
+  const startOfToday = startOfDay(today);
+  const endOfToday = endOfDay(today);
+
+  const [todayAppointments, activeConsultations, recentActivity] = await Promise.all([
+    prisma.appointment.count({
+      where: {
+        psychiatristId,
+        scheduledAt: { gte: startOfToday, lte: endOfToday },
+        status: { notIn: ['CANCELLED'] },
+      },
+    }),
+    prisma.consultation.count({
+      where: {
+        psychiatristId,
+        status: 'IN_PROGRESS',
+      },
+    }),
+    prisma.patient.count({
+      where: {
+        psychiatristId,
+        createdAt: { gte: startOfToday },
+      },
+    }),
+  ]);
+
+  return (
+    <PracticePulseWrapper
+      todayAppointments={todayAppointments}
+      activeConsultations={activeConsultations}
+      recentActivity={recentActivity}
+    />
+  );
+}
+
+// ============================================================================
 // Quick Actions Component
 // ============================================================================
 
@@ -516,17 +559,25 @@ export default async function DashboardPage() {
         <DashboardKPIs psychiatristId={psychiatristId} />
       </Suspense>
 
+      {/* Practice Trends Chart */}
+      <Suspense fallback={<PracticeTrendChartSkeleton />}>
+        <DashboardTrendChart />
+      </Suspense>
+
       {/* Today's Schedule - Full Width */}
       <Suspense fallback={<CardSkeleton />}>
         <TodaySchedule psychiatristId={psychiatristId} />
       </Suspense>
 
-      {/* Recent Patients + Quick Actions side by side */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Recent Patients + Quick Actions + Practice Pulse */}
+      <div className="grid gap-6 lg:grid-cols-3">
         <Suspense fallback={<CardSkeleton />}>
           <RecentPatients psychiatristId={psychiatristId} />
         </Suspense>
         <QuickActions />
+        <Suspense fallback={<CardSkeleton />}>
+          <PracticePulseData psychiatristId={psychiatristId} />
+        </Suspense>
       </div>
     </div>
   );

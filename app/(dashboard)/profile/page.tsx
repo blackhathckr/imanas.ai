@@ -7,11 +7,11 @@
 import { auth } from '@/lib/auth/auth-options';
 import { prisma } from '@/lib/db/prisma';
 import { redirect } from 'next/navigation';
-import { ProfileForm } from '@/components/user/profile-form';
-import { ProfileHeader } from '@/components/user/profile-header';
+import { ProfileForm } from './_components/profile-form';
+import { ProfileHeader } from './_components/profile-header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { ChangePasswordForm } from '@/components/user/change-password-form';
+import { ChangePasswordForm } from './_components/change-password-form';
 
 export default async function ProfilePage() {
   const session = await auth();

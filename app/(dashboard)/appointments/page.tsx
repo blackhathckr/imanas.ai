@@ -28,7 +28,6 @@ import { auth } from '@/lib/auth/auth-options';
 import { prisma } from '@/lib/db/prisma';
 import { appointmentQuerySchema } from '@/lib/validations/appointment';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -52,6 +51,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Prisma, AppointmentStatus, AppointmentType } from '@prisma/client';
 
 // ============================================================================
@@ -455,40 +455,54 @@ async function TodaysOverview({ psychiatristId }: { psychiatristId: string }) {
     }),
   ]);
 
+  const statsCards = [
+    {
+      label: "Today's Appointments",
+      value: todayCount,
+      icon: Calendar,
+      color: 'text-primary',
+      bgColor: 'bg-primary/10',
+    },
+    {
+      label: 'Upcoming',
+      value: upcomingCount,
+      icon: Clock,
+      color: 'text-blue-600 dark:text-blue-400',
+      bgColor: 'bg-blue-500/10',
+    },
+    {
+      label: 'Completed Today',
+      value: completedCount,
+      icon: CalendarCheck,
+      color: 'text-green-600 dark:text-green-400',
+      bgColor: 'bg-green-500/10',
+    },
+    {
+      label: 'Cancelled Today',
+      value: cancelledCount,
+      icon: X,
+      color: 'text-red-600 dark:text-red-400',
+      bgColor: 'bg-red-500/10',
+    },
+  ];
+
   return (
-    <div className="grid gap-4 sm:grid-cols-4">
-      <Card>
-        <CardContent className="pt-6">
-          <div className="text-center">
-            <p className="text-3xl font-bold text-primary">{todayCount}</p>
-            <p className="text-sm text-muted-foreground">Today</p>
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="pt-6">
-          <div className="text-center">
-            <p className="text-3xl font-bold text-blue-600">{upcomingCount}</p>
-            <p className="text-sm text-muted-foreground">Upcoming</p>
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="pt-6">
-          <div className="text-center">
-            <p className="text-3xl font-bold text-green-600">{completedCount}</p>
-            <p className="text-sm text-muted-foreground">Completed Today</p>
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="pt-6">
-          <div className="text-center">
-            <p className="text-3xl font-bold text-red-600">{cancelledCount}</p>
-            <p className="text-sm text-muted-foreground">Cancelled Today</p>
-          </div>
-        </CardContent>
-      </Card>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {statsCards.map((stat) => (
+        <Card key={stat.label}>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-muted-foreground">{stat.label}</p>
+                <p className={`text-3xl font-bold ${stat.color}`}>{stat.value}</p>
+              </div>
+              <div className={`flex h-12 w-12 items-center justify-center rounded-full ${stat.bgColor}`}>
+                <stat.icon className={`h-6 w-6 ${stat.color}`} />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }
@@ -539,8 +553,11 @@ function OverviewSkeleton() {
 // ============================================================================
 
 function FilterForm({ searchParams }: { searchParams: SearchParams }) {
+  const startDateValue = searchParams.startDate ? new Date(searchParams.startDate) : undefined;
+  const endDateValue = searchParams.endDate ? new Date(searchParams.endDate) : undefined;
+
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:flex-wrap">
       <Select defaultValue={searchParams.status ?? 'all'}>
         <SelectTrigger className="w-[150px]">
           <Filter className="h-4 w-4 mr-2" />
@@ -571,18 +588,16 @@ function FilterForm({ searchParams }: { searchParams: SearchParams }) {
         </SelectContent>
       </Select>
 
-      <Input
-        type="date"
+      <DatePicker
+        value={startDateValue}
         placeholder="From date"
-        defaultValue={searchParams.startDate}
-        className="w-[150px]"
+        className="w-[180px]"
       />
 
-      <Input
-        type="date"
+      <DatePicker
+        value={endDateValue}
         placeholder="To date"
-        defaultValue={searchParams.endDate}
-        className="w-[150px]"
+        className="w-[180px]"
       />
     </div>
   );

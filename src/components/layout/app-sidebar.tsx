@@ -13,6 +13,11 @@ import {
   Brain,
   IndianRupee,
   BookOpen,
+  Key,
+  BarChart3,
+  Clock,
+  User,
+  Palette,
 } from "lucide-react"
 
 import { NavMain } from "@/components/layout/nav-main"
@@ -78,12 +83,39 @@ const navPsychiatrist = [
   },
 ]
 
-// Settings navigation
-const navSettings = [
+// Configuration navigation with sub-items
+const navConfiguration = [
   {
-    title: "Settings",
+    title: "Configuration",
     url: "/settings",
     icon: Settings,
+    items: [
+      {
+        title: "Practice",
+        url: "/settings/practice",
+        icon: Clock,
+      },
+      {
+        title: "Profile",
+        url: "/settings/profile",
+        icon: User,
+      },
+      {
+        title: "API Keys",
+        url: "/settings/api-keys",
+        icon: Key,
+      },
+      {
+        title: "Usage",
+        url: "/settings/usage",
+        icon: BarChart3,
+      },
+      {
+        title: "Preferences",
+        url: "/settings/preferences",
+        icon: Palette,
+      },
+    ],
   },
 ]
 
@@ -108,13 +140,17 @@ export function AppSidebar({ user, ...props }: AppSidebarProps) {
     isActive: pathname === item.url || pathname?.startsWith(`${item.url}/`),
   }))
 
-  const navSettingsWithActive = navSettings.map((item) => ({
+  const navConfigWithActive = navConfiguration.map((item) => ({
     ...item,
-    isActive: pathname === item.url || pathname?.startsWith(`${item.url}/`),
+    isActive: pathname?.startsWith('/settings'),
+    items: item.items?.map((subItem) => ({
+      ...subItem,
+      isActive: pathname === subItem.url,
+    })),
   }))
 
   // Combine navigation
-  const finalNavMain = [...navMainWithActive, ...navSettingsWithActive]
+  const finalNavMain = [...navMainWithActive, ...navConfigWithActive]
 
   return (
     <Sidebar collapsible="icon" {...props}>

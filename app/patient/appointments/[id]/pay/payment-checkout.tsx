@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTheme } from 'next-themes';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import {
@@ -18,6 +19,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 // ============================================================================
 // Types
@@ -68,6 +76,7 @@ export function PaymentCheckout({
   user,
 }: PaymentCheckoutProps) {
   const router = useRouter();
+  const { resolvedTheme } = useTheme();
   const [isLoading, setIsLoading] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -119,6 +128,7 @@ export function PaymentCheckout({
         prefill: orderData.prefill,
         theme: {
           color: '#6366f1', // Primary color
+          backdrop_color: resolvedTheme === 'dark' ? 'rgba(0, 0, 0, 0.7)' : 'rgba(0, 0, 0, 0.4)',
         },
         handler: async (response: RazorpayResponse) => {
           setIsProcessing(true);
@@ -171,17 +181,32 @@ export function PaymentCheckout({
 
   if (isSuccess) {
     return (
-      <Card className="max-w-lg mx-auto">
-        <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-            <CheckCircle className="h-8 w-8 text-green-600" />
+      <Dialog open={true}>
+        <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
+          <DialogHeader className="text-center sm:text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30 mb-4">
+              <CheckCircle className="h-8 w-8 text-green-600 dark:text-green-400" />
+            </div>
+            <DialogTitle className="text-xl">Payment Successful!</DialogTitle>
+            <DialogDescription className="text-center">
+              Your appointment with Dr. {appointment.psychiatrist.firstName} {appointment.psychiatrist.lastName} has been confirmed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-4 py-4">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Calendar className="h-4 w-4" />
+              <span>{format(new Date(appointment.scheduledAt), 'EEEE, MMMM d, yyyy')}</span>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Clock className="h-4 w-4" />
+              <span>{format(new Date(appointment.scheduledAt), 'h:mm a')}</span>
+            </div>
+            <p className="text-sm text-muted-foreground animate-pulse">
+              Redirecting to your appointments...
+            </p>
           </div>
-          <h2 className="mt-4 text-xl font-bold">Payment Successful!</h2>
-          <p className="mt-2 text-muted-foreground">
-            Your appointment has been confirmed. Redirecting...
-          </p>
-        </CardContent>
-      </Card>
+        </DialogContent>
+      </Dialog>
     );
   }
 

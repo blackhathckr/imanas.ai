@@ -79,7 +79,7 @@ export const appointmentQuerySchema = z.object({
     .enum(['scheduledAt', 'createdAt', 'status'])
     .optional()
     .default('scheduledAt'),
-  sortOrder: z.enum(['asc', 'desc']).optional().default('asc'),
+  sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
 });
 
 export type AppointmentQueryInput = z.infer<typeof appointmentQuerySchema>;
