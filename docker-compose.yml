@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  # PostgreSQL with pgvector extension for vector embeddings
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: imanas-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: imanas
+      POSTGRES_PASSWORD: imanas_dev_pwd
+      POSTGRES_DB: imanas_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U imanas -d imanas_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Local Whisper ASR service for transcription
+  whisper:
+    image: onerahmet/openai-whisper-asr-webservice:latest
+    container_name: imanas-whisper
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    environment:
+      - ASR_MODEL=base  # Options: tiny, base, small, medium, large
+      - ASR_ENGINE=openai_whisper
+    volumes:
+      - ./uploads:/app/uploads:ro  # Mount uploads for audio access
+    # For GPU support (much faster), uncomment below:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+volumes:
+  postgres_data:
+    driver: local

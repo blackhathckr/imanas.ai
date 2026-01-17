@@ -1,0 +1,734 @@
+// imanas.ai - Mental Healthcare Platform Database Schema
+// PostgreSQL Database Schema with Prisma ORM and pgvector for RAG
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+// ============================================================================
+// USER MANAGEMENT & AUTHENTICATION
+// ============================================================================
+
+enum UserRole {
+  PSYCHIATRIST
+  PATIENT
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  passwordHash  String
+  role          UserRole
+  status        UserStatus @default(ACTIVE)
+  firstName     String
+  lastName      String
+  phone         String?
+  avatar        String?
+  emailVerified DateTime?
+  lastLoginAt   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  // Profile based on role
+  psychiatristProfile PsychiatristProfile?
+  patientProfile      PatientProfile?
+
+  // Psychiatrist relations
+  managedPatients    Patient[]           @relation("PsychiatristPatients")
+  appointments       Appointment[]       @relation("PsychiatristAppointments")
+  consultations      Consultation[]      @relation("PsychiatristConsultations")
+  checklistTemplates ChecklistTemplate[]
+  apiKeys            APIKeyConfig[]
+  tokenUsage         TokenUsage[]
+  chatSessions       ChatSession[]
+  blogs              Blog[]
+  auditLogs          AuditLog[]
+  knowledgeDocuments KnowledgeDocument[]
+  aiPreferences      UserAIPreferences?
+
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+model PsychiatristProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  licenseNumber   String?
+  specialization  String?
+  qualifications  String?
+  clinicName      String?
+  clinicAddress   String?  @db.Text
+  consultationFee Decimal? @db.Decimal(10, 2)
+  slotDuration    Int      @default(30) // minutes per slot
+  bufferTime      Int      @default(0) // minutes between slots
+  workingHours    Json? // { monday: { enabled: true, start: "09:00", end: "17:00" }, ... }
+  bio             String?  @db.Text
+  isAcceptingNew  Boolean  @default(true) // accepting new patients
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("psychiatrist_profiles")
+}
+
+model PatientProfile {
+  id                 String    @id @default(cuid())
+  userId             String    @unique
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateOfBirth        DateTime?
+  gender             String?
+  bloodGroup         String?
+  address            String?   @db.Text
+  emergencyContact   String?
+  emergencyPhone     String?
+  medicalHistory     String?   @db.Text
+  allergies          String?
+  currentMedications String?   @db.Text
+
+  // Link to Patient record (created when patient books with a psychiatrist)
+  patientRecordId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("patient_profiles")
+}
+
+// ============================================================================
+// PATIENT MANAGEMENT
+// ============================================================================
+
+model Patient {
+  id String @id @default(cuid())
+
+  // Link to user account (optional - patient may not have login)
+  userId String? @unique
+
+  // Basic Info
+  firstName   String
+  lastName    String
+  email       String?
+  phone       String
+  dateOfBirth DateTime?
+  gender      String?
+  address     String?   @db.Text
+
+  // Medical Info
+  bloodGroup         String?
+  emergencyContact   String?
+  emergencyPhone     String?
+  medicalHistory     String? @db.Text
+  allergies          String?
+  currentMedications String? @db.Text
+  previousDiagnosis  String? @db.Text
+
+  // Psychiatrist who manages this patient
+  psychiatristId String
+  psychiatrist   User   @relation("PsychiatristPatients", fields: [psychiatristId], references: [id])
+
+  // Relations
+  appointments  Appointment[]
+  consultations Consultation[]
+
+  // Metadata
+  notes     String?  @db.Text
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([psychiatristId])
+  @@index([phone])
+  @@index([email])
+  @@map("patients")
+}
+
+// ============================================================================
+// APPOINTMENTS
+// ============================================================================
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum AppointmentType {
+  IN_PERSON
+  TELEMEDICINE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  WAIVED
+  REFUNDED
+}
+
+model Appointment {
+  id String @id @default(cuid())
+
+  // Participants
+  patientId      String
+  patient        Patient @relation(fields: [patientId], references: [id])
+  psychiatristId String
+  psychiatrist   User    @relation("PsychiatristAppointments", fields: [psychiatristId], references: [id])
+
+  // Who booked - patient user or psychiatrist added manually
+  bookedByUserId String?
+  bookedByRole   String? // "PATIENT" or "PSYCHIATRIST"
+
+  // Scheduling
+  scheduledAt DateTime
+  duration    Int               @default(30) // minutes
+  type        AppointmentType   @default(IN_PERSON)
+  status      AppointmentStatus @default(SCHEDULED)
+
+  // Payment
+  fee           Decimal?      @db.Decimal(10, 2)
+  paymentStatus PaymentStatus @default(PENDING)
+  payment       Payment?
+
+  // Notes
+  reasonForVisit String?
+  notes          String? @db.Text
+
+  // Relations
+  consultation Consultation?
+
+  // Metadata
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  cancelledAt  DateTime?
+  cancelReason String?
+
+  @@index([psychiatristId, scheduledAt])
+  @@index([patientId, scheduledAt])
+  @@index([status])
+  @@map("appointments")
+}
+
+// ============================================================================
+// PAYMENTS (Razorpay)
+// ============================================================================
+
+enum PaymentMethod {
+  RAZORPAY
+  CASH
+  UPI
+  CARD
+  OTHER
+}
+
+model Payment {
+  id            String      @id @default(cuid())
+  appointmentId String      @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+
+  // Amount
+  amount   Decimal @db.Decimal(10, 2)
+  currency String  @default("INR")
+
+  // Razorpay fields
+  razorpayOrderId   String? @unique
+  razorpayPaymentId String? @unique
+  razorpaySignature String?
+
+  // Payment details
+  method        PaymentMethod @default(RAZORPAY)
+  status        PaymentStatus @default(PENDING)
+  paidAt        DateTime?
+  failedAt      DateTime?
+  failureReason String?
+
+  // Refund
+  refundId     String?
+  refundAmount Decimal?  @db.Decimal(10, 2)
+  refundedAt   DateTime?
+  refundReason String?
+
+  // Metadata
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([razorpayOrderId])
+  @@index([status])
+  @@map("payments")
+}
+
+// ============================================================================
+// CONSULTATIONS
+// ============================================================================
+
+enum ConsultationStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  RECORDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ConsultationMode {
+  IN_PERSON
+  VIDEO_CALL
+  AUDIO_CALL
+}
+
+model Consultation {
+  id String @id @default(cuid())
+
+  // Links
+  appointmentId  String      @unique
+  appointment    Appointment @relation(fields: [appointmentId], references: [id])
+  patientId      String
+  patient        Patient     @relation(fields: [patientId], references: [id])
+  psychiatristId String
+  psychiatrist   User        @relation("PsychiatristConsultations", fields: [psychiatristId], references: [id])
+
+  // Session
+  mode      ConsultationMode
+  status    ConsultationStatus @default(NOT_STARTED)
+  startedAt DateTime?
+  endedAt   DateTime?
+
+  // Recording
+  audioUrl      String?
+  audioDuration Int? // seconds
+
+  // Relations
+  transcript Transcript?
+  summary    ConsultationSummary?
+  checklist  EvaluationChecklist?
+
+  // Metadata
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([patientId])
+  @@index([psychiatristId])
+  @@index([status])
+  @@map("consultations")
+}
+
+model Transcript {
+  id             String       @id @default(cuid())
+  consultationId String       @unique
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+
+  fullText   String @db.Text
+  segments   Json? // [{ start: 0, end: 5, text: "...", speaker: "doctor" }]
+  language   String @default("en")
+  confidence Float?
+
+  processedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@map("transcripts")
+}
+
+model ConsultationSummary {
+  id             String       @id @default(cuid())
+  consultationId String       @unique
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+
+  chiefComplaint String?
+  summary        String   @db.Text
+  keywords       String[]
+  diagnosis      String?
+  treatment      String?  @db.Text
+  medications    String?  @db.Text
+  followUpNotes  String?  @db.Text
+  nextSteps      String?  @db.Text
+
+  // Vector embedding for RAG (1024 dimensions - works with Mistral and OpenAI)
+  embedding Unsupported("vector(1024)")?
+
+  generatedAt DateTime  @default(now())
+  editedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("consultation_summaries")
+}
+
+// ============================================================================
+// EVALUATION CHECKLISTS
+// ============================================================================
+
+model ChecklistTemplate {
+  id             String @id @default(cuid())
+  psychiatristId String
+  psychiatrist   User   @relation(fields: [psychiatristId], references: [id])
+
+  name        String
+  description String?
+  category    String? // "MSE", "PHQ-9", "GAD-7", "Custom"
+  items       Json // [{ id: "1", label: "Mood assessment", type: "checkbox", options?: [...] }]
+  isDefault   Boolean @default(false)
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  evaluations EvaluationChecklist[]
+
+  @@index([psychiatristId])
+  @@map("checklist_templates")
+}
+
+model EvaluationChecklist {
+  id             String             @id @default(cuid())
+  consultationId String             @unique
+  consultation   Consultation       @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  templateId     String?
+  template       ChecklistTemplate? @relation(fields: [templateId], references: [id])
+
+  responses   Json // { "item_id": { checked: true, value: "...", notes: "..." } }
+  score       Int? // Calculated score if applicable
+  completedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("evaluation_checklists")
+}
+
+// ============================================================================
+// KNOWLEDGE BASE (RAG System)
+// ============================================================================
+
+enum DocumentStatus {
+  PENDING // Uploaded, waiting for processing
+  PROCESSING // Currently being chunked and embedded
+  COMPLETED // Successfully processed and indexed
+  FAILED // Processing failed
+}
+
+enum DocumentType {
+  PDF
+  TXT
+  MARKDOWN
+  DOCX
+  HTML
+  URL // Web page content
+  MANUAL // Manually entered text
+}
+
+model KnowledgeDocument {
+  id             String @id @default(cuid())
+  psychiatristId String
+  psychiatrist   User   @relation(fields: [psychiatristId], references: [id])
+
+  // Document metadata
+  title       String
+  description String?
+  type        DocumentType
+  status      DocumentStatus @default(PENDING)
+
+  // Source information
+  fileName  String? // Original file name
+  fileUrl   String? // Storage URL (S3, local, etc.)
+  fileSize  Int? // Size in bytes
+  sourceUrl String? // If imported from URL
+
+  // Content
+  content  String? @db.Text // Raw extracted text
+  mimeType String?
+
+  // Processing info
+  totalChunks  Int       @default(0)
+  processedAt  DateTime?
+  errorMessage String?
+
+  // Categorization
+  category String? // "Clinical Guidelines", "Research", "Protocols", etc.
+  tags     String[]
+
+  // Relations
+  chunks DocumentChunk[]
+
+  // Metadata
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([psychiatristId])
+  @@index([status])
+  @@index([category])
+  @@map("knowledge_documents")
+}
+
+model DocumentChunk {
+  id         String            @id @default(cuid())
+  documentId String
+  document   KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  // Chunk content
+  content    String @db.Text
+  chunkIndex Int // Order in the document
+  tokenCount Int?
+
+  // Location in source document
+  startOffset Int? // Character offset in original
+  endOffset   Int?
+  pageNumber  Int? // For PDFs
+
+  // Vector embedding for semantic search (1024 dimensions - works with Mistral and OpenAI)
+  embedding Unsupported("vector(1024)")?
+
+  // Metadata for filtering
+  metadata Json? // Additional chunk-specific metadata
+
+  createdAt DateTime @default(now())
+
+  @@index([documentId])
+  @@index([chunkIndex])
+  @@map("document_chunks")
+}
+
+// Embedding Job Queue for async processing
+model EmbeddingJob {
+  id             String @id @default(cuid())
+  psychiatristId String
+
+  // What to embed
+  entityType String // "document", "summary", "transcript"
+  entityId   String // ID of the entity to embed
+
+  // Job status
+  status       String  @default("pending") // pending, processing, completed, failed
+  priority     Int     @default(0) // Higher = more urgent
+  attempts     Int     @default(0)
+  maxAttempts  Int     @default(3)
+  errorMessage String?
+
+  // Timing
+  scheduledFor DateTime  @default(now())
+  startedAt    DateTime?
+  completedAt  DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([status, priority])
+  @@index([entityType, entityId])
+  @@map("embedding_jobs")
+}
+
+// ============================================================================
+// AI & CHAT (RAG System)
+// ============================================================================
+
+model APIKeyConfig {
+  id             String @id @default(cuid())
+  psychiatristId String
+  psychiatrist   User   @relation(fields: [psychiatristId], references: [id])
+
+  provider     String // "openai", "anthropic", "mistral", "google"
+  encryptedKey String
+  model        String? // Preferred model for this provider
+  isActive     Boolean   @default(true)
+  lastUsedAt   DateTime?
+  lastTestedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([psychiatristId, provider])
+  @@map("api_key_configs")
+}
+
+// User's AI provider preferences - which provider to use for what
+model UserAIPreferences {
+  id             String @id @default(cuid())
+  psychiatristId String @unique
+  psychiatrist   User   @relation(fields: [psychiatristId], references: [id])
+
+  // Default provider for each feature (must match a configured APIKeyConfig)
+  chatProvider       String? // "openai", "anthropic", "mistral", "google"
+  chatModel          String? // specific model override
+  summaryProvider    String?
+  summaryModel       String?
+  embeddingProvider  String? // "openai" or "mistral" (only these have embedding APIs)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("user_ai_preferences")
+}
+
+model TokenUsage {
+  id             String @id @default(cuid())
+  psychiatristId String
+  psychiatrist   User   @relation(fields: [psychiatristId], references: [id])
+
+  provider     String
+  model        String
+  inputTokens  Int
+  outputTokens Int
+  totalTokens  Int
+  cost         Decimal? @db.Decimal(10, 6)
+  operation    String? // "chat", "summary", "embedding"
+
+  date      DateTime @default(now()) @db.Date
+  createdAt DateTime @default(now())
+
+  @@index([psychiatristId, date])
+  @@index([provider])
+  @@map("token_usage")
+}
+
+model ChatSession {
+  id             String @id @default(cuid())
+  psychiatristId String
+  psychiatrist   User   @relation(fields: [psychiatristId], references: [id])
+
+  title    String?
+  context  Json? // Metadata about what this chat is about
+  messages ChatMessage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([psychiatristId])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id        String      @id @default(cuid())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  role       String // "user", "assistant", "system"
+  content    String @db.Text
+  tokenCount Int?
+  metadata   Json? // Sources, patient IDs referenced, etc.
+
+  createdAt DateTime @default(now())
+
+  @@index([sessionId])
+  @@map("chat_messages")
+}
+
+// ============================================================================
+// BLOG / DICTATION
+// ============================================================================
+
+enum BlogStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Blog {
+  id             String @id @default(cuid())
+  psychiatristId String
+  psychiatrist   User   @relation(fields: [psychiatristId], references: [id])
+
+  title       String
+  content     String     @db.Text
+  excerpt     String?
+  status      BlogStatus @default(DRAFT)
+  tags        String[]
+  publishedAt DateTime?
+
+  // If created via dictation
+  audioUrl       String?
+  transcriptText String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([psychiatristId])
+  @@index([status])
+  @@map("blogs")
+}
+
+// ============================================================================
+// NOTIFICATIONS
+// ============================================================================
+
+enum NotificationType {
+  APPOINTMENT_REMINDER
+  APPOINTMENT_CANCELLED
+  NEW_APPOINTMENT
+  CONSULTATION_COMPLETED
+  SUMMARY_READY
+  PAYMENT_RECEIVED
+  SYSTEM
+}
+
+model Notification {
+  id     String @id @default(cuid())
+  userId String
+
+  type      NotificationType
+  title     String
+  message   String           @db.Text
+  actionUrl String?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+
+  metadata Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+  @@map("notifications")
+}
+
+// ============================================================================
+// AUDIT LOG
+// ============================================================================
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  VIEW
+  EXPORT
+  LOGIN
+  LOGOUT
+  CONSULTATION_START
+  CONSULTATION_END
+  RECORDING_START
+  RECORDING_END
+}
+
+model AuditLog {
+  id     String  @id @default(cuid())
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  action     AuditAction
+  entityType String // Patient, Consultation, Appointment, etc.
+  entityId   String
+  changes    Json? // Before/after snapshot
+  ipAddress  String?
+  userAgent  String?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([entityType])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
